@@ -112,6 +112,15 @@ export function App() {
   const [activeTab, setActiveTab] = useState<SkillTab>('markdown_note');
   const [showAds, setShowAds] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [apiError, setApiError] = useState<string | null>(null);
+  const [liveData, setLiveData] = useState<{
+    title: string;
+    summary: string;
+    clean_segments: Array<{ index: number; start: number; end: number; speech_text: string; ocr_text: string }>;
+    removed_ads: Array<{ index: number; start: number; end: number; speech_text: string }>;
+    verified_terms: Array<{ raw: string; corrected: string; source_url: string; confidence: number }>;
+    artifacts: Array<{ skill_name: string; filename: string; content: string }>;
+  } | null>(null);
 
   const detectedPlatform = url.includes('bilibili.com')
     ? 'Bilibili'
@@ -119,9 +128,27 @@ export function App() {
     ? '微信视频号'
     : '未知来源';
 
-  const runSimulation = () => {
+  const runSimulation = async () => {
     if (!url.trim()) return;
+    setApiError(null);
     setStage('adapters');
+    try {
+      const resp = await fetch('http://localhost:8000/api/pipeline/run', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url }),
+      });
+      if (!resp.ok) {
+        const errBody = await resp.json().catch(() => ({}));
+        throw new Error(errBody.detail || `HTTP ${resp.status}`);
+      }
+      const data = await resp.json();
+      setLiveData(data);
+      setStage('done');
+    } catch (err) {
+      setApiError(err instanceof Error ? err.message : '后端接口调用失败，请确认已启动 uvicorn api:app');
+      setStage('done');
+    }
   };
 
   useEffect(() => {
@@ -221,6 +248,11 @@ export function App() {
               )}
             </button>
           </div>
+          {apiError && (
+            <div className="mt-3 px-3 py-2 rounded-md bg-amber-50 border border-amber-200 text-xs text-amber-800">
+              接口提示：{apiError}（当前展示演示数据）
+            </div>
+          )}
         </section>
 
         {/* 四层管道状态条 */}
@@ -390,7 +422,12 @@ export function App() {
             </div>
 
             <div className="p-6 flex-1 max-h-[540px] overflow-y-auto bg-white">
-              {activeTab === 'markdown_note' && (
+              {liveData ? (
+                <pre className="whitespace-pre-wrap text-xs text-slate-700 font-mono leading-relaxed">
+                  {liveData.artifacts.find((a) => a.skill_name === activeTab)?.content ||
+                    '当前技能暂无返回内容'}
+                </pre>
+              ) : activeTab === 'markdown_note' && (
                 <article className="space-y-4 text-sm text-slate-700 leading-relaxed">
                   <h3 className="text-lg font-semibold text-slate-900">
                     Agentic Workflow 中的 Tool Calling 工程实践
