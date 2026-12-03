@@ -39,8 +39,20 @@ def health_check() -> dict[str, str]:
     return {"status": "ok"}
 
 
+def _cleanup_temp_media(work_dir, video_path, audio_path) -> None:
+    """仅清理下载到任务工作目录内的临时音视频文件，不误删用户外部源文件。"""
+    for path in (video_path, audio_path):
+        if path and path.exists():
+            try:
+                if path.resolve().is_relative_to(work_dir.resolve()):
+                    path.unlink(missing_ok=True)
+            except OSError:
+                pass
+
+
 @app.post("/api/pipeline/run", response_model=PipelineRunResponse)
 def run_pipeline_api(req: PipelineRunRequest) -> PipelineRunResponse:
+    media = None
     try:
         adapter = get_adapter(req.url)
         media = adapter.fetch(req.url)
@@ -57,3 +69,6 @@ def run_pipeline_api(req: PipelineRunRequest) -> PipelineRunResponse:
         )
     except Exception as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+    finally:
+        if media is not None:
+            _cleanup_temp_media(media.work_dir, media.video_path, media.audio_path)

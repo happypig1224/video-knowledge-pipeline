@@ -19,9 +19,12 @@ def run_pipeline(url: str, output_dir: Path | None = None) -> list[SkillArtifact
     """
     adapter = get_adapter(url)
     media = adapter.fetch(url, output_dir=output_dir)
-
-    raw_transcript = extract_transcript(media)
-    refined = refine_transcript(raw_transcript)
-    artifacts = synthesize_knowledge(refined, output_dir=media.work_dir)
-
-    return artifacts
+    try:
+        raw_transcript = extract_transcript(media)
+        refined = refine_transcript(raw_transcript)
+        artifacts = synthesize_knowledge(refined, output_dir=media.work_dir)
+        return artifacts
+    finally:
+        for path in (media.video_path, media.audio_path):
+            if path and path.exists() and path.resolve().is_relative_to(media.work_dir.resolve()):
+                path.unlink(missing_ok=True)

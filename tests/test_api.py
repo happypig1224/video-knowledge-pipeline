@@ -62,3 +62,32 @@ def test_run_pipeline_endpoint(tmp_path: Path):
     assert body["summary"] == "测试摘要"
     assert len(body["verified_terms"]) == 1
     assert body["artifacts"][0]["skill_name"] == "markdown_note"
+
+
+def test_run_pipeline_cleans_up_downloaded_mp4_in_work_dir(tmp_path: Path):
+    work_dir = tmp_path / "job_1"
+    work_dir.mkdir()
+    downloaded_mp4 = work_dir / "temp_video.mp4"
+    downloaded_mp4.write_bytes(b"temp")
+
+    fake_media = MediaBundle(
+        platform=Platform.WECHAT_CHANNELS,
+        url="https://channels.weixin.qq.com/web/pages/feed?id=123",
+        title="清理测试",
+        video_path=downloaded_mp4,
+        work_dir=work_dir,
+    )
+    fake_raw = RawTranscript(title="清理测试", segments=[])
+    fake_refined = RefinedTranscript(title="清理测试")
+
+    with (
+        patch("api.get_adapter") as mock_get_adapter,
+        patch("api.extract_transcript", return_value=fake_raw),
+        patch("api.refine_transcript", return_value=fake_refined),
+        patch("api.synthesize_knowledge", return_value=[]),
+    ):
+        mock_get_adapter.return_value.fetch.return_value = fake_media
+        resp = client.post("/api/pipeline/run", json={"url": "https://channels.weixin.qq.com/web/pages/feed?id=123"})
+
+    assert resp.status_code == 200
+    assert not downloaded_mp4.exists()
