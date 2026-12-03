@@ -95,20 +95,22 @@ def test_wechat_channels_adapter_handles_local_file(tmp_path: Path):
     assert bundle.title == "channels_demo"
 
 
-def test_wechat_channels_adapter_calls_proxy_service_for_url(tmp_path: Path, monkeypatch):
-    decrypted_mp4 = tmp_path / "decrypted.mp4"
+def test_wechat_channels_adapter_calls_proxy_service_for_url(tmp_path: Path):
+    decrypted_mp4 = tmp_path / "wx_demo.mp4"
     decrypted_mp4.write_bytes(b"mp4data")
-    monkeypatch.setenv("WX_CHANNELS_API_URL", "http://127.0.0.1:2023/api/download")
 
     adapter = WeChatChannelsAdapter()
-    with patch.object(
-        adapter,
-        "_request_proxy_download",
-        return_value={"title": "视频号测试", "video_path": str(decrypted_mp4)},
-    ) as mock_proxy:
+    expected_bundle = MediaBundle(
+        platform=Platform.WECHAT_CHANNELS,
+        url="https://channels.weixin.qq.com/web/pages/feed?id=123",
+        title="视频号测试",
+        video_path=decrypted_mp4,
+        work_dir=tmp_path,
+    )
+    with patch.object(adapter, "_download_with_wx_downloader", return_value=expected_bundle) as mock_dl:
         bundle = adapter.fetch("https://channels.weixin.qq.com/web/pages/feed?id=123", output_dir=tmp_path)
 
-    mock_proxy.assert_called_once()
+    mock_dl.assert_called_once()
     assert bundle.platform == Platform.WECHAT_CHANNELS
     assert bundle.title == "视频号测试"
     assert bundle.video_path == decrypted_mp4
