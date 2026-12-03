@@ -45,7 +45,7 @@ def _transcribe_audio(audio_path: Path) -> list[TranscriptSegment]:
             for idx, seg in enumerate(segments_iter, start=1)
             if seg.text.strip()
         ]
-    except ImportError:
+    except Exception:
         import os
         from openai import OpenAI
 
