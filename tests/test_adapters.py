@@ -6,7 +6,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from adapters import BilibiliAdapter, WeChatChannelsAdapter, get_adapter
-from models import Platform
+from models import MediaBundle, Platform
 
 
 def test_get_adapter_routing():
