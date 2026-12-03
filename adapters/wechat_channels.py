@@ -56,19 +56,6 @@ class WeChatChannelsAdapter:
             except Exception:
                 pass
 
-        # 降级扫描 wx_video_download 默认下载目录中最新的 MP4 文件
-        dl_dir = Path(os.getenv("WX_CHANNELS_DOWNLOAD_DIR", str(Path.home() / "Downloads")))
-        mp4_files = sorted(dl_dir.glob("*.mp4"), key=lambda p: p.stat().st_mtime, reverse=True) if dl_dir.exists() else []
-        if mp4_files:
-            latest = mp4_files[0]
-            return MediaBundle(
-                platform=Platform.WECHAT_CHANNELS,
-                url=source,
-                title=latest.stem,
-                video_path=latest,
-                work_dir=work_dir,
-            )
-
         raise RuntimeError(
-            f"未在 {dl_dir} 找到已解密的视频号 MP4。请先在微信 PC 端打开该视频，待 wx_video_download 自动下载后再重试。"
+            "未能直接从微信视频号链接获取解密视频流。请通过本地代理抓包导出该视频的 MP4 后，直接传入本地 MP4 路径。"
         )

@@ -44,6 +44,9 @@ def synthesize_knowledge(
     llm_client: LLMClient | None = None,
 ) -> list[SkillArtifact]:
     """第 4 层主入口：基于 SkillRegistry 规范生成四维知识产物并落盘。"""
+    if not refined.clean_segments:
+        raise ValueError("原稿分段为空，无法生成知识产物（已拦截，防止大模型凭标题编造内容）。")
+
     client = llm_client or LLMClient()
     specs = SkillRegistry().discover()
 
