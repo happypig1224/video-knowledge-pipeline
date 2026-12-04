@@ -35,7 +35,7 @@ def _transcribe_audio(audio_path: Path) -> list[TranscriptSegment]:
         import numpy as np
         from faster_whisper import WhisperModel
 
-        model = WhisperModel("tiny", device="cpu", compute_type="int8")
+        model = WhisperModel("small", device="cpu", compute_type="int8")
         if audio_path.suffix.lower() == ".wav":
             with wave.open(str(audio_path), "rb") as wf:
                 frames = wf.readframes(wf.getnframes())
@@ -43,7 +43,11 @@ def _transcribe_audio(audio_path: Path) -> list[TranscriptSegment]:
         else:
             audio_input = str(audio_path)
 
-        segments_iter, _ = model.transcribe(audio_input)
+        segments_iter, _ = model.transcribe(
+            audio_input,
+            language="zh",
+            initial_prompt="以下是中文普通话与英文技术术语（如 Agent、LLM、Prompt、Context、上下文、模型）的讲解。",
+        )
         return [
             TranscriptSegment(
                 index=idx,

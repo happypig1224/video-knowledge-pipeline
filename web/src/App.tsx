@@ -401,10 +401,79 @@ export function App() {
                   <Inbox className="w-8 h-8 text-slate-300" />
                   <span>等待后端生成四维知识产物</span>
                 </div>
+              ) : activeTab === 'markdown_note' ? (
+                <article className="space-y-3 text-sm text-slate-700 leading-relaxed">
+                  {(currentArtifact?.content || '').split('\n').map((line, i) => {
+                    const trimmed = line.trim();
+                    if (!trimmed || trimmed === '---') return <hr key={i} className="border-slate-100 my-2" />;
+                    if (trimmed.startsWith('# '))
+                      return <h2 key={i} className="text-lg font-bold text-slate-900 pb-1 border-b border-slate-100">{trimmed.slice(2)}</h2>;
+                    if (trimmed.startsWith('## '))
+                      return <h3 key={i} className="text-base font-semibold text-slate-900 pt-2">{trimmed.slice(3)}</h3>;
+                    if (trimmed.startsWith('### '))
+                      return <h4 key={i} className="text-sm font-semibold text-blue-700 pt-1">{trimmed.slice(4)}</h4>;
+                    if (trimmed.startsWith('- '))
+                      return <li key={i} className="ml-4 list-disc text-xs text-slate-700">{trimmed.slice(2).replace(/\*\*(.*?)\*\*/g, '$1')}</li>;
+                    return <p key={i} className="text-xs text-slate-700">{trimmed.replace(/\*\*(.*?)\*\*/g, '$1')}</p>;
+                  })}
+                </article>
+              ) : activeTab === 'processon_mindmap' ? (
+                <div className="space-y-2">
+                  {(currentArtifact?.content || '').split('\n').map((line, i) => {
+                    const t = line.trim();
+                    if (!t) return null;
+                    if (t.startsWith('# '))
+                      return <div key={i} className="px-3.5 py-2 rounded-md bg-blue-600 text-white text-sm font-semibold">{t.slice(2)}</div>;
+                    if (t.startsWith('## '))
+                      return <div key={i} className="ml-4 pl-3 border-l-2 border-blue-300 py-1 text-xs font-semibold text-slate-900">{t.slice(3)}</div>;
+                    if (t.startsWith('### '))
+                      return <div key={i} className="ml-8 pl-3 border-l-2 border-slate-200 py-0.5 text-xs font-medium text-blue-700">{t.slice(4)}</div>;
+                    return <div key={i} className="ml-12 text-xs text-slate-600 py-0.5">• {t.replace(/^[-*]\s*/, '')}</div>;
+                  })}
+                </div>
+              ) : activeTab === 'concept_card' ? (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                  {(() => {
+                    try {
+                      const raw = (currentArtifact?.content || '[]').replace(/^```json\s*/i, '').replace(/```$/, '');
+                      const cards = JSON.parse(raw);
+                      return Array.isArray(cards) ? cards.map((c: { term?: string; definition?: string; context_timestamp?: string }, idx: number) => (
+                        <div key={idx} className="p-4 rounded-md bg-slate-50 border border-slate-200 space-y-2">
+                          <div className="flex items-center justify-between">
+                            <span className="text-sm font-semibold text-slate-900">{c.term || '概念'}</span>
+                            {c.context_timestamp && (
+                              <span className="text-[11px] font-mono px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200">
+                                {c.context_timestamp}
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-xs text-slate-600 leading-relaxed">{c.definition}</p>
+                        </div>
+                      )) : null;
+                    } catch {
+                      return <pre className="whitespace-pre-wrap text-xs text-slate-700">{currentArtifact?.content}</pre>;
+                    }
+                  })()}
+                </div>
               ) : (
-                <pre className="whitespace-pre-wrap text-xs text-slate-700 font-mono leading-relaxed">
-                  {currentArtifact?.content || '当前技能暂无返回内容'}
-                </pre>
+                <div className="space-y-2.5">
+                  {(() => {
+                    try {
+                      const raw = (currentArtifact?.content || '{}').replace(/^```json\s*/i, '').replace(/```$/, '');
+                      const data = JSON.parse(raw);
+                      const triples = data.triples || [];
+                      return triples.map((t: { subject: string; predicate: string; object: string }, idx: number) => (
+                        <div key={idx} className="flex items-center justify-between p-3 rounded-md bg-slate-50 border border-slate-200 text-xs gap-2">
+                          <span className="px-2.5 py-1 rounded bg-white border border-slate-200 text-slate-800 font-medium">{t.subject}</span>
+                          <span className="text-slate-500 font-mono shrink-0">── {t.predicate} ──▶</span>
+                          <span className="px-2.5 py-1 rounded bg-blue-50 border border-blue-200 text-blue-700 font-medium">{t.object}</span>
+                        </div>
+                      ));
+                    } catch {
+                      return <pre className="whitespace-pre-wrap text-xs text-slate-700">{currentArtifact?.content}</pre>;
+                    }
+                  })()}
+                </div>
               )}
             </div>
           </div>

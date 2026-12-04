@@ -1,10 +1,13 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 from core.llm import LLMClient, strip_think_tags
 from models import RefinedTranscript, SkillArtifact, SkillSpec
+
+_FENCE_RE = re.compile(r"^```(?:markdown|md|json)?\s*\n(.*?)\n```\s*$", re.DOTALL | re.IGNORECASE)
 
 _OUTPUT_EXT_MAP: dict[str, str] = {
     "markdown_note": ".md",
@@ -72,6 +75,9 @@ def synthesize_knowledge(
         )
         raw_output = client.chat([{"role": "user", "content": prompt}])
         content = strip_think_tags(raw_output)
+        m = _FENCE_RE.match(content)
+        if m:
+            content = m.group(1).strip()
         filename = f"{spec.name}{spec.output_ext}"
 
         target_path = artifacts_dir / filename
