@@ -6,7 +6,7 @@ from models import MediaBundle, RawTranscript, TranscriptSegment
 
 
 def _extract_audio_from_video(video_path: Path) -> Path:
-    """使用 ffmpeg 从视频文件中抽取 16kHz 单声道音频供 ASR 转写。"""
+    """使用 ffmpeg 从视频文件中抽取 16kHz 单声道 WAV 音频供 ASR 转写。"""
     import subprocess
 
     audio_path = video_path.with_suffix(".wav")
@@ -29,12 +29,21 @@ def _extract_audio_from_video(video_path: Path) -> Path:
 
 
 def _transcribe_audio(audio_path: Path) -> list[TranscriptSegment]:
-    """优先使用 faster-whisper 本地转写，未安装时自动降级调用 OpenAI/302.AI Whisper API。"""
+    """优先使用 faster-whisper 本地转写（通过 wave+numpy 直接解码 WAV 规避 PyAV 兼容性问题）。"""
     try:
+        import wave
+        import numpy as np
         from faster_whisper import WhisperModel
 
-        model = WhisperModel("base", device="auto", compute_type="int8")
-        segments_iter, _ = model.transcribe(str(audio_path), vad_filter=True)
+        model = WhisperModel("tiny", device="cpu", compute_type="int8")
+        if audio_path.suffix.lower() == ".wav":
+            with wave.open(str(audio_path), "rb") as wf:
+                frames = wf.readframes(wf.getnframes())
+            audio_input: Any = np.frombuffer(frames, dtype=np.int16).astype(np.float32) / 32768.0
+        else:
+            audio_input = str(audio_path)
+
+        segments_iter, _ = model.transcribe(audio_input)
         return [
             TranscriptSegment(
                 index=idx,
@@ -45,7 +54,7 @@ def _transcribe_audio(audio_path: Path) -> list[TranscriptSegment]:
             for idx, seg in enumerate(segments_iter, start=1)
             if seg.text.strip()
         ]
-    except Exception:
+    except ImportError:
         import os
         from openai import OpenAI
 
@@ -57,7 +66,6 @@ def _transcribe_audio(audio_path: Path) -> list[TranscriptSegment]:
             resp = client.audio.transcriptions.create(
                 model="whisper-1",
                 file=f,
-                response_format="verbose_json",
             )
         raw_segs = getattr(resp, "segments", None) or []
         if raw_segs:

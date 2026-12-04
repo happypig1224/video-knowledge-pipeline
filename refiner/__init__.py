@@ -45,13 +45,16 @@ def web_search(query: str) -> str:
         data=payload,
         headers={"Content-Type": "application/json"},
     )
-    with urllib.request.urlopen(req, timeout=15) as resp:
-        data = json.loads(resp.read().decode("utf-8"))
-    results = [
-        {"title": r.get("title", ""), "url": r.get("url", ""), "content": r.get("content", "")[:200]}
-        for r in data.get("results", [])
-    ]
-    return json.dumps({"query": query, "results": results}, ensure_ascii=False)
+    try:
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+        results = [
+            {"title": r.get("title", ""), "url": r.get("url", ""), "content": r.get("content", "")[:200]}
+            for r in data.get("results", [])
+        ]
+        return json.dumps({"query": query, "results": results}, ensure_ascii=False)
+    except Exception as exc:
+        return json.dumps({"note": f"联网检索跳过: {exc}", "query": query}, ensure_ascii=False)
 
 
 def refine_transcript(
